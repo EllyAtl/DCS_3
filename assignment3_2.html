@@ -13,6 +13,8 @@
 
 <h1>DCS - 3.2. Runge's phenomenon</h1>
 
+Number of points: <input type="number" id="n" value="50" style="width: 50px;">
+
 <canvas id="canvas1" height="600" width="800" class="bezier"  style="border:1px solid #d3d3d3;"></canvas>
 <br>
 
@@ -26,7 +28,28 @@
 
     var canvas1, context1, points, myTransformation, style, drag = null, draggedPoint;
 
-
+    var margin = {
+        left: 100,
+        right: 50,
+        top: 50,
+        bottom: 100
+    };
+    function setupMathematicalCoordinates(ctx) {
+    var canvas_left = margin.left;
+    var canvas_bottom = canvas1.height - margin.bottom;
+    var canvas_width = canvas1.width - margin.left - margin.right;
+    var canvas_height = canvas1.height - margin.top - margin.bottom;
+    
+    // Déplacer l'origine en bas à gauche de la zone de dessin
+    ctx.translate(canvas_left, canvas_bottom);
+    
+    // Inverser Y (car canvas Y croît vers le bas)
+    // Et mettre à l'échelle pour que [-1,1] × [0,1] remplisse la zone
+    ctx.scale(canvas_width / 2, -canvas_height);
+    
+    // Déplacer pour centrer sur [-1, 1]
+    ctx.translate(1, 0);
+}
 
     function init() {
 
@@ -52,13 +75,17 @@
 
         // TODO: This is just a stub
         // Generate the correct points and interpolate them
-        points = new Array();
-        for (var i=0;i<13;i++) {
-            points.push({x:100+i*50,y:500});
-        }
+        var n=parseInt(document.getElementById("n").value);
+        points=createPointsLagrange(n);
 
         drawCanvas();
     }
+
+    document.getElementById('n').addEventListener('input', function() {
+    var n = parseInt(this.value);
+    points = createPointsLagrange(n);  // Recréer les points
+    drawCanvas();              // Redessiner
+    });
 
 
     /**
@@ -70,13 +97,19 @@
     function drawCanvas() {
         // Clear everything
         context1.clearRect(0, 0, canvas1.width, canvas1.height);  // Clear canvas
-
-        // Background grids
-        drawGrid(context1,canvas1.width, canvas1.height); // Draw background grid
-
+        drawGrid(context1,canvas1.width, canvas1.height)
+        context1.save();
+    
+        // Applied the mathematical tranformation to create a canva
+        // centered in (0,0)
+        setupMathematicalCoordinates(context1);
+        
+        drawFunctionTest(context1);
+        drawLagrange(context1, points);
+        drawVertices(context1, style, points);
+        // Background grids;
         // Curve through points and vertices
-        drawCurve(context1, style, points); // Draw curve
-        drawVertices(context1, style, points); // Draw vertices as circles
+        context1.restore(); 
 
     }
 
@@ -131,18 +164,97 @@
     function drawVertices (ctx, style, points) {
         for (var i = 0; i < points.length; i++) {
             var p = points[i];
-            ctx.lineWidth = style.point.width;
+            ctx.lineWidth = 0.003;
             ctx.strokeStyle = style.point.color;
             ctx.fillStyle = style.point.fill;
             ctx.beginPath();
-            ctx.arc(p.x, p.y, style.point.radius, style.point.arc1, style.point.arc2, true);
+             ctx.arc(p.x, p.y, 0.02, 0, 2 * Math.PI, true);
             ctx.fill();
             ctx.stroke();
         }
     }
 
-    
-    
+    //Function chosen to test the Runge's Phenomenon
+    function Test(t){
+        return (1/(1 +25*t*t));
+    }
+
+    //Create the list of points used to create the Lagrange polynomial
+    function createPointsLagrange(n){
+        var points = new Array();
+        for (var j=0; j<= n ; j++) {
+            var x = 2*j/n-1;
+            var y = Test(x);
+            var couple={x : x, y : y}
+            points.push(couple);
+        }
+        return points
+    }
+    // Create the Lagrange i
+    function Lagrange(t, i, points) {
+        var result = 1;
+        for (var j = 0; j <= points.length - 1; j++) {  
+               if (j != i) {
+                result = result * (t - points[j].x) / (points[i].x - points[j].x);  
+            }
+        }
+        
+        return result;
+    }
+
+
+    //Calculates the point of absis t used to draw 
+    //the Lagrange polynomial
+    //p(t) = Σ L_i(t) * y_i
+    function evaluateLagrangePoint(t, points,n) {
+        var y = 0;
+        for (var i = 0; i <= points.length - 1; i++){
+            y = y+Lagrange(t, i, points, n)*points[i].y;
+        }
+        return { x: t, y: y };
+        }
+
+    // Draw the Lagrange polynomial
+     function drawLagrange(ctx, points) {
+        var n=parseInt(document.getElementById("n").value);
+        ctx.lineWidth = 0.005;
+        ctx.strokeStyle = "blue";
+        ctx.beginPath();
+        
+        var steps = 200;  // number of point chosen to create the curve
+        
+        for (var i = 0; i <= steps; i++) {
+            var t = 2*i/200-1;  // t goes from -1 to 1
+            var point = evaluateLagrangePoint(t, points, n);
+            
+            if (i === 0) {
+                ctx.moveTo(point.x, point.y);
+            } else {
+                ctx.lineTo(point.x, point.y);
+            }
+        }
+        
+        ctx.stroke();
+        
+    }
+
+    //Draw the function used to test the Runge's phenomenon
+    function drawFunctionTest(ctx) {
+        var i=0;
+        ctx.lineWidth = 0.010;
+        ctx.strokeStyle = "red";
+        ctx.beginPath();
+        for (var x = -1; x <= 1; x += 0.01) {
+            if (i === 0) {
+                ctx.moveTo(x, Test(x));
+            } else {
+                ctx.lineTo(x, Test(x));
+            }
+            i++;
+        }
+
+        ctx.stroke();
+    }
 
     /**
      * Start ("main method")

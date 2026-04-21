@@ -1,11 +1,8 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
     <title>DCS - 3.1</title>
-
-    <!--- Math.js library, for matrix manipulation, and many other things--->
     <script src=https://cdnjs.cloudflare.com/ajax/libs/mathjs/3.3.0/math.min.js></script>
 </head>
 
@@ -13,67 +10,71 @@
 
 <h1>DCS - 3.1. Cubic Lagrange interpolation</h1>
 
-<canvas id="canvas1" height="600" width="800" class="bezier"  style="border:1px solid #d3d3d3;"></canvas>
+<p>
+    <label><input type="radio" name="paramType" value="uniform" checked> Uniform</label>
+    <label><input type="radio" name="paramType" value="chord"> Non-Uniform</label>
+    <label><input type="radio" name="paramType" value="both"> Both</label>
+</p>
+
+<canvas id="canvas1" height="600" width="800" class="bezier" style="border:1px solid #d3d3d3;"></canvas>
 <br>
 
 <script type="text/javascript">
 
-    /*
-    * Part of this code is based on:
-        * http://blogs.sitepoint.com/html5-canvas-draw-quadratic-curves/
-        * http://blogs.sitepoint.com/html5-canvas-draw-bezier-curves/
-    */
-
     var canvas1, context1, points, myTransformation, style, drag = null, draggedPoint;
 
-    points = [{ x:100, y:100 },{ x:200, y:300 },{ x:350, y:200 }, { x:600, y:350 }];
+    points = [
+        { x:100, y:100 },
+        { x:200, y:300 },
+        { x:350, y:200 }, 
+        { x:600, y:350 }
+    ];
 
     function init() {
+        myTransformation = function(p){return p};
 
-        myTransformation = function(p){return p}; //Identity transform
-
-        // default styles
         style = {
-            curve:	{ width: 6, color: "#333" },
+            curve:	{ width: 3, color: "#333" },
+            curveUniform: { width: 2, color: "#0066FF" },
+            curveChord: { width: 2, color: "#FF0000" },
             line:	{ width: 1, color: "#C00" },
             point: { radius: 10, width: 2, color: "#900", fill: "rgba(200,200,200,0.5)", arc1: 0, arc2: 2 * Math.PI }
         }
 
-        // line style defaults
         context1.lineCap = "round";
         context1.lineJoin = "round";
 
-        // event handlers (only canvas1)
         canvas1.onmousedown = dragStart;
         canvas1.onmousemove = dragging;
         canvas1.onmouseup = canvas1.onmouseout = dragEnd;
 
+        // Canvas update
+        document.querySelectorAll('input[name="paramType"]').forEach(radio => {
+            radio.addEventListener('change', drawCanvas);
+        });
+
         drawCanvas();
     }
 
-
-    /**
-     Basic drawing methods
-     **/
-
-
-    // draw canvas
     function drawCanvas() {
-        // Clear everything
-        context1.clearRect(0, 0, canvas1.width, canvas1.height);  // Clear canvas
-
-        // Background grids
-        drawGrid(context1,canvas1.width, canvas1.height); // Draw background grid
-
-        // Curve through points and vertices
-        drawCurve(context1, style, points); // Draw curve
-        drawVertices(context1, style, points); // Draw vertices as circles
-
+        context1.clearRect(0, 0, canvas1.width, canvas1.height);
+        drawGrid(context1, canvas1.width, canvas1.height);
+        
+        // Lagrange is drawn according to what has been chosen
+        var paramType = document.querySelector('input[name="paramType"]:checked').value;
+        
+        if (paramType === 'uniform' || paramType === 'both') {
+            drawLagrange(context1, style, points, 'uniform');
+        }
+        if (paramType === 'chord' || paramType === 'both') {
+            drawLagrange(context1, style, points, 'chord');
+        }
+        
+        drawVertices(context1, style, points);
     }
 
-
     // Draw a background grid
-    function drawGrid(myContext,bw,bh){
+    function drawGrid(myContext, bw, bh){
         var delta = 50; // grid cell size
 
         for (var x = 0; x <= bw; x += delta) {
@@ -83,7 +84,7 @@
 
         for (var y = 0; y <= bh; y += delta) {
             myContext.moveTo(0, y);
-            myContext.lineTo(bw , y);
+            myContext.lineTo(bw, y);
         }
 
         myContext.lineWidth = 1;
@@ -92,17 +93,15 @@
 
         myContext.strokeStyle = "black";
         myContext.font = "12px Arial";
-        myContext.fillText("(0,0)",2,12);
-
+        myContext.fillText("(0,0)", 2, 12);
     }
 
     // Draws a polygonal curve connecting the points, after applying the given transformation
     function drawCurve(ctx, style, points, transformation) {
         // The transformation is optional. If none provided, use identity transform
-        if (transformation===undefined) {
-            transformation = function(p){return p}; //Identity transform
+        if (transformation === undefined) {
+            transformation = function(p){return p};//Identity transform
         }
-
         // Draw curve
         ctx.lineWidth = style.curve.width;
         ctx.strokeStyle = style.curve.color;
@@ -111,15 +110,14 @@
         var currentPoint;
         ctx.moveTo(firstPoint.x, firstPoint.y);
         for (var i = 0; i < points.length; i++) {
-            currentPoint =  transformation(points[i]);
+            currentPoint = transformation(points[i]);
             ctx.lineTo(currentPoint.x, currentPoint.y);
             ctx.moveTo(currentPoint.x, currentPoint.y);
         }
         ctx.stroke();
     }
 
-    // Draw circles around vertices to facilitate drag and drop
-    function drawVertices (ctx, style, points) {
+    function drawVertices(ctx, style, points) {
         for (var i = 0; i < points.length; i++) {
             var p = points[i];
             ctx.lineWidth = style.point.width;
@@ -129,18 +127,113 @@
             ctx.arc(p.x, p.y, style.point.radius, style.point.arc1, style.point.arc2, true);
             ctx.fill();
             ctx.stroke();
+            
+            // Add a name to the point
+            ctx.fillStyle = "black";
+            ctx.font = "14px Arial";
+            ctx.fillText("P" + i, p.x + 12, p.y - 12);
         }
     }
 
-    /**
-     Methods to allow dragging transformedPoints around
-     **/
+    // FONCTIONS POUR LA PARAMÉTRISATION
 
-    // start dragging
+    // Uniform parametrisation
+    function getUniformParameters() {
+        return [0, 1/3, 2/3, 1];
+    }
+
+    // Non-Uniform parametrisation
+    function getChordLengthParameters(points) {
+        var params = [0];
+        var totalLength = 0;
+        var lengths = [0];
+        
+        // We calculate first the cumulate distance beetween 
+        // the point i and i-1
+        for (var i = 1; i < points.length; i++) {
+            var dx = points[i].x - points[i-1].x;
+            var dy = points[i].y - points[i-1].y;
+            var dist = Math.sqrt(dx*dx + dy*dy);
+            totalLength += dist;
+            lengths.push(totalLength);
+        }
+        
+        // We normalize by dividing each lenght by the total lenght
+        for (var i = 1; i < points.length; i++) {
+            params.push(lengths[i] / totalLength);
+        }
+        
+        return params;
+    }
+
+    // Function for Lagrange i
+    // Calculates L_i(t) = ∏(j≠i) (t - t_j) / (t_i - t_j)
+    function Lagrange(t, i, tValues) {
+        var result = 1;
+        for (var j = 0; j <= 3; j++) {  
+               if (j != i) {
+                result = result * (t - tValues[j]) / (tValues[i] - tValues[j]); 
+            }
+        }
+        
+        return result;
+    }
+
+    // Calculates the points
+    // p(t) = Σ L_i(t) * P_i
+    function evaluateLagrangePoint(t, points, tValues) {
+        var x = 0;
+        var y = 0;
+        
+        for (var i = 0; i <= 3; i++) {
+            var Li = Lagrange(t, i, tValues);
+            x = x + Li * points[i].x;  
+            y = y + Li * points[i].y; 
+        }
+        
+        return { x: x, y: y };
+    }
+
+    // Draw the Lagrange curve
+    function drawLagrange(ctx, style, points, paramType) {
+        var tValues;
+        var strokeStyle;
+        
+        if (paramType === 'uniform') {
+            tValues = [0,1/3,2/3,1];
+            strokeStyle = style.curveUniform;
+        } else {
+            tValues = getChordLengthParameters(points);
+            strokeStyle = style.curveChord;
+        }
+        
+        ctx.lineWidth = strokeStyle.width;
+        ctx.strokeStyle = strokeStyle.color;
+        ctx.beginPath();
+        
+        var steps = 200;  // number of point chosen to create the curve
+        
+        for (var i = 0; i <= steps; i++) {
+            var t = i / steps;  // t goes from 0 to 1
+            var point = evaluateLagrangePoint(t, points, tValues);
+            
+            if (i === 0) {
+                ctx.moveTo(point.x, point.y);
+            } else {
+                ctx.lineTo(point.x, point.y);
+            }
+        }
+        
+        ctx.stroke();
+        
+    }
+
+    // GESTION DU DRAG & DROP
+
     function dragStart(e) {
         e = mousePos(e);
         var dx, dy;
-        for (var i=0; i<points.length;i++) {
+        for (var i = 0; i < points.length; i++) {
             dx = points[i].x - e.x;
             dy = points[i].y - e.y;
             if ((dx * dx) + (dy * dy) < style.point.radius * style.point.radius) {
@@ -152,9 +245,8 @@
         }
     }
 
-    // dragging
     function dragging(e) {
-        if (drag!=null) {
+        if (drag != null) {
             e = mousePos(e);
             points[drag].x += e.x - draggedPoint.x;
             points[drag].y += e.y - draggedPoint.y;
@@ -163,14 +255,12 @@
         }
     }
 
-    // end dragging
     function dragEnd(e) {
         drag = null;
         canvas1.style.cursor = "default";
         drawCanvas();
     }
 
-    // event parser
     function mousePos(event) {
         event = (event ? event : window.event);
         return {
@@ -179,21 +269,13 @@
         }
     }
 
-    /**
-     * Start ("main method")
-     */
-
-    // Assign canvas and context variables
+    // Initialisation
     canvas1 = document.getElementById("canvas1");
     context1 = canvas1.getContext("2d");
 
     init();
 
-    /**
-     * Auxiliary functions
-     */
-
-
 </script>
+
 </body>
 </html>

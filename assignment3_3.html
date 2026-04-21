@@ -12,7 +12,8 @@
 <body>
 
 <h1>DCS - 3.3 Cubic Hermite interpolation</h1>
-
+First Point<input type="number" id="p1" value="0" style="width: 5px;">
+Second Point<input type="number" id="p2" value="1" style="width: 50px;">
 <canvas id="canvas1" height="600" width="800" class="bezier"  style="border:1px solid #d3d3d3;"></canvas>
 <br>
 
@@ -27,7 +28,7 @@
     var canvas1, context1, points, myTransformation, style, drag = null, draggedPoint;
 
     points = [{ x:300, y:300 },{ x:200, y:200 },{ x:400, y:300 },{ x:500, y:300 }];
-
+    pointsPb4 = [{x:200, y: 200},{x:400, y:300},{x : 100, y : 100}, {x : 100, y: 0}];
     function init() {
 
         myTransformation = function(p){return p}; //Identity transform
@@ -65,8 +66,11 @@
         // Background grids
         drawGrid(context1,canvas1.width, canvas1.height); // Draw background grid
 
+        // drawHermite(context1, style, pointsPb4);
+        // drawVector(context1, pointsPb4)
         // Curve through points and vertices
-        drawCurve(context1, style, points); // Draw curve
+        drawHermite(context1, style, points); // Draw curve
+        drawVector(context1, points)
         drawVertices(context1, style, points); // Draw vertices as circles
 
     }
@@ -132,6 +136,38 @@
         }
     }
 
+        function drawVector(ctx, points){
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = "blue";
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        ctx.lineTo(points[2].x, points[2].y);
+        ctx.moveTo(points[1].x, points[1].y);
+        ctx.lineTo(points[3].x, points[3].y);
+        
+        ctx.stroke();
+        
+    }
+
+    function drawArrow(ctx, x, y, dx, dy) {
+        var len   = math.sqrt(dx * dx + dy * dy);
+        if (len < 1e-9) return;
+        var ux = dx / len, uy = dy / len;
+        var size = 8;
+        var px = -uy, py = ux;    // perpendicular
+ 
+        ctx.fillStyle = "blue";
+        ctx.beginPath();
+        ctx.moveTo(x + ux * size,        y + uy * size);
+        ctx.lineTo(x - ux * size + px * size * 0.4,
+                   y - uy * size + py * size * 0.4);
+        ctx.lineTo(x - ux * size - px * size * 0.4,
+                   y - uy * size - py * size * 0.4);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+
     /**
      Methods to allow dragging transformedPoints around
      **/
@@ -179,9 +215,53 @@
         }
     }
 
-    /**
-     * Start ("main method")
-     */
+    function F1(t){
+        return (2*t**3 - 3*t**2 + 1)
+    }
+
+    function F2(t){
+        return(-2*t**3 + 3*t**2)
+    }
+
+    function F3(t){
+        return(t**3 -2*t**2 +t)
+    }
+
+    function F4(t){
+        return (t**3 - t**2)
+    }
+
+    function hermitePolynomial(t, points){
+        var v0x = points[2].x - points[0].x;  // v0 = vector from P0 to the control point
+        var v0y = points[2].y - points[0].y;
+        var v1x = points[3].x - points[1].x;  // v1 = vector from P1 to the control point
+        var v1y = points[3].y - points[1].y;
+        var x= F1(t)*points[0].x + F2(t)*points[1].x + F3(t)*v0x + F4(t)*v1x ;
+        var y = F1(t)*points[0].y + F2(t)*points[1].y + F3(t)*v0y + F4(t)*v1y;
+        return { x: x, y: y };
+    }
+
+
+    function drawHermite(ctx, style, points){
+        ctx.lineWidth = style.curve.width;
+        ctx.strokeStyle = "red";
+        ctx.beginPath();
+        
+        var steps = 200;  // number of point chosen to create the curve
+        
+        for (var i = 0; i <= steps; i++) {
+            var t = i / steps;  // t goes from 0 to 1
+            var point = hermitePolynomial(t, points);
+            if (i === 0) {
+                ctx.moveTo(point.x, point.y);
+            } else {
+                ctx.lineTo(point.x, point.y);
+            }
+        }
+        
+        ctx.stroke();
+        
+    }
 
     // Assign canvas and context variables
     canvas1 = document.getElementById("canvas1");
@@ -189,9 +269,7 @@
 
     init();
 
-    /**
-     * Auxiliary functions
-     */
+    
 
 
 </script>
